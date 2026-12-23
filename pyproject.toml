@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lupa-pt"
+version = "0.1.0"
+authors = [{name = "Geovane Oliveira"}]
+license = {text = "Proprietary - Copyright (c) 2026 Geovane Oliveira. All rights reserved."}
+description = "MVP de deteção de indícios estatísticos de risco em contratações públicas e nomeações em Portugal (dados públicos oficiais)"
+requires-python = ">=3.11"
+dependencies = [
+  "networkx>=3.2",
+  "pyyaml>=6.0",
+  "scikit-learn>=1.4",
+]
+
+[project.optional-dependencies]
+panel = ["fastapi>=0.110", "uvicorn>=0.29"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+lupa-pt = "lupa_pt.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

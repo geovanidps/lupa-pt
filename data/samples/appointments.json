@@ -1,0 +1,62 @@
+[
+  {
+    "nome_completo": "Pessoa Sintética A",
+    "cargo": "Chefe de Gabinete",
+    "gabinete_ou_orgao": "Gabinete Sintético 1",
+    "tipo_ato": "nomeacao",
+    "data_efeitos": "2026-01-10",
+    "diploma_referencia": "Despacho n.º 100/2026",
+    "url_fonte": "#amostra-sintetica",
+    "origem": "sintetico"
+  },
+  {
+    "nome_completo": "Pessoa Sintética B",
+    "cargo": "Chefe de Gabinete",
+    "gabinete_ou_orgao": "Gabinete Sintético 1",
+    "tipo_ato": "nomeacao",
+    "data_efeitos": "2026-03-01",
+    "diploma_referencia": "Despacho n.º 200/2026",
+    "url_fonte": "#amostra-sintetica",
+    "origem": "sintetico"
+  },
+  {
+    "nome_completo": "Pessoa Sintética C",
+    "cargo": "Chefe de Gabinete",
+    "gabinete_ou_orgao": "Gabinete Sintético 1",
+    "tipo_ato": "nomeacao",
+    "data_efeitos": "2026-05-01",
+    "diploma_referencia": "Despacho n.º 300/2026",
+    "url_fonte": "#amostra-sintetica",
+    "origem": "sintetico"
+  },
+  {
+    "nome_completo": "Pessoa Sintética D",
+    "cargo": "Adjunto",
+    "gabinete_ou_orgao": "Gabinete Sintético 2",
+    "tipo_ato": "nomeacao",
+    "data_efeitos": "2026-06-01",
+    "diploma_referencia": "Despacho n.º 400/2026",
+    "url_fonte": "#amostra-sintetica",
+    "origem": "sintetico"
+  },
+  {
+    "nome_completo": "Pessoa Sintética E",
+    "cargo": "Assessora",
+    "gabinete_ou_orgao": "Gabinete Sintético 2",
+    "tipo_ato": "nomeacao",
+    "data_efeitos": "2026-06-15",
+    "diploma_referencia": "Despacho n.º 401/2026",
+    "url_fonte": "#amostra-sintetica",
+    "origem": "sintetico"
+  },
+  {
+    "nome_completo": "Pessoa Sintética F",
+    "cargo": "Adjunto",
+    "gabinete_ou_orgao": "Gabinete Sintético 2",
+    "tipo_ato": "nomeacao",
+    "data_efeitos": "2026-07-01",
+    "diploma_referencia": "Despacho n.º 402/2026",
+    "url_fonte": "#amostra-sintetica",
+    "origem": "sintetico"
+  }
+]

@@ -1,0 +1,25 @@
+# Limiares configuráveis do lupa-pt. Valores de referência do MVP;
+# confirmar limites vigentes do CCP na fonte oficial antes de uso real.
+regra1_fracionamento:
+  janela_dias: 90
+  min_contratos: 3
+  procedimentos: ["ajuste_direto", "consulta_previa"]
+  # Limites CCP configuráveis (EUR) por procedimento — confirmar vigência.
+  limites_ccp_eur:
+    ajuste_direto: 20000
+    consulta_previa: 75000
+  fracao_limite_alerta: 0.8
+regra2_concentracao:
+  valor_minimo_eur: 50000
+  concentracao_maxima: 0.70
+regra3_aditivos:
+  percentil: 95
+regra4_nomeacoes:
+  janela_transicao_dias: 60
+  min_nomeacoes_lote: 3
+  min_rotatividade_cargo: 3
+similaridade:
+  tfidf_minima: 0.85
+isolation_forest:
+  contamination: 0.1
+  min_amostras_grupo: 8
