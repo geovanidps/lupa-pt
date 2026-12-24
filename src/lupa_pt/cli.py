@@ -4,6 +4,7 @@ import os
 
 from .config import load_thresholds
 from .detection import run_all
+from .detection.correlation import correlation_summary
 from .graph import build_graph
 from .ingestion import load_contracts, load_appointments
 
@@ -23,6 +24,7 @@ def main(argv=None):
         "contratos": len(contracts), "nomeacoes": len(appointments),
         "nos_grafo": graph.number_of_nodes(), "arestas_grafo": graph.number_of_edges(),
         "alertas": [a.to_dict() for a in alerts],
+        "correlacoes": correlation_summary(contracts, appointments),
     }, ensure_ascii=False, indent=2))
     return 0
 

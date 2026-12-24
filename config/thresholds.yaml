@@ -23,3 +23,11 @@ similaridade:
 isolation_forest:
   contamination: 0.1
   min_amostras_grupo: 8
+regra5_repeticao_fornecedor_entidade:
+  min_contratos_par: 5
+regra6_nao_concorrencial:
+  min_contratos_entidade: 8
+  quota_maxima: 0.80
+regra7_logo_abaixo_limite:
+  min_contratos: 3
+  fracao_minima_limite: 0.8

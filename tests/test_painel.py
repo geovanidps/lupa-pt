@@ -25,9 +25,9 @@ def test_json_embutido_igual_cli_e_real():
 
 def test_kpis_e_alertas():
     d = embedded(); c = d["cli"]
-    assert c["contratos"] == len(d["contracts"]) == 72
+    assert c["contratos"] == len(d["contracts"]) == 120
     assert c["nomeacoes"] == len(d["appointments"]) == 108
-    assert len(c["alertas"]) == 49
+    assert len(c["alertas"]) == 67
     assert all(a["tipo"] == "sinal_de_revisao" for a in c["alertas"])
     assert all(x["origem"] == "real_oficial" for x in d["contracts"] + d["appointments"])
     assert all(x["url_oficial"].startswith("https://www.base.gov.pt/") for x in d["contracts"])
@@ -53,7 +53,7 @@ def test_detalhe_contrato_e_rodape():
 
 def test_teia_nos_arestas_e_fontes():
     d = embedded(); c = d["cli"]
-    assert c["nos_grafo"] == 352 and c["arestas_grafo"] == 360
+    assert c["nos_grafo"] == 479 and c["arestas_grafo"] == 456
     for token in ['id="teia"', 'id="teiaFiltros"', 'id="teiaDetalhe"',
                   "LUPA_NODE_TYPES", "buildTeia", "sem fonte pública oficial confirmada",
                   "Homônimos nunca são fundidos"]:
@@ -68,7 +68,7 @@ def test_filtros_exportacao_links():
     links = [l for a in d["cli"]["alertas"] for l in a["links_oficiais"]]
     assert links and all(l.startswith("https://") for l in links)
     assert all(s["url"].startswith("https://") for s in d["sources"])
-    assert len(d["sources"]) == 21
+    assert len(d["sources"]) == 23
 
 def test_sem_innerhtml_e_js_valido(tmp_path):
     assert "innerHTML" not in HTML
@@ -114,3 +114,54 @@ def test_licenca_proprietaria_e_contato_rgpd_issues():
     for txt in (readme, HTML):
         assert "geovanidps/lupa-pt" in txt and "Issues" in txt
         assert "a definir" not in txt
+
+def test_seccao_possivel_parentesco_sinal_hipotetico():
+    assert 'id="possivel-parentesco"' in HTML
+    assert "possível Parentesco" in HTML
+    assert "Alerta continua sendo sinal de revisão, nunca prova de desvio" in HTML
+    assert "não prova parentesco" in HTML
+    assert "sem correlação direta confirmada nesta fonte" in HTML
+    # nunca afirmar parentesco/amizade como fato
+    baixo = HTML.lower()
+    for afirmacao in ["é parente de", "são parentes", "parentesco confirmado",
+                      "é amigo de", "são amigos", "amizade confirmada"]:
+        assert afirmacao not in baixo, afirmacao
+    for proibido in ["MVP", "ALICE", "LG" + "PD", "NI" + "F"]:
+        assert proibido not in HTML, proibido
+
+def test_comparacao_precos_referencia_oficial():
+    # Recalculo independente: base do procedimento, lotes colapsados
+    import statistics, unicodedata
+    contracts = json.loads((ROOT/"data/real/contracts.json").read_text(encoding="utf-8"))
+    def norm(s):
+        s = "".join(ch for ch in unicodedata.normalize("NFKD", s.lower())
+                    if not unicodedata.combining(ch))
+        return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", s)).strip()
+    comparaveis = [c for c in contracts if (c["preco_base"] or 0) > 0]
+    assert len(contracts) == 120 and len(comparaveis) == 113
+    grupos = {}
+    for c in comparaveis:
+        grupos.setdefault((c["nipc_adjudicante"], c["preco_base"],
+                           norm(c["objeto"])), []).append(c)
+    diffs = [sum(x["preco_contratual"] for x in v) - base
+             for (_, base, _), v in grupos.items()]
+    assert len(diffs) == 98
+    assert round(statistics.mean(diffs), 2) == -139168.74
+    assert round(statistics.median(diffs), 2) == -118.50
+    assert round(sum(diffs), 2) == -13638536.20
+    assert (sum(d > 0.005 for d in diffs), sum(abs(d) <= 0.005 for d in diffs),
+            sum(d < -0.005 for d in diffs)) == (0, 34, 64)
+    rel = (ROOT/"docs/comparacao-precos.md").read_text(encoding="utf-8")
+    for txt in (HTML, rel):
+        for token in ['comparacao-precos' if txt is HTML else 'Comparação de preços',
+                      "-139 168,74 €", "-118,50 €", "-13 638 536,20 €",
+                      "-42,89%", "-27,46%", "-1,72%", "0/34/64",
+                      "-13 252,75 €", "não é preço de varejo",
+                      "comparável externamente", "sinal de revisão",
+                      "Risco da ausência de valor unitário",
+                      "esconder sobrepreço unitário"]:
+            assert token in txt, token
+    assert HTML.count('id="comparacao-precos"') == 1
+    # maior desvio com link oficial
+    assert "12397876" in HTML and "12397876" in rel
+    assert "https://www.base.gov.pt/Base4/pt/detalhe/?type=contratos&id=12397876" in rel

@@ -4,7 +4,7 @@ Consulta/extração em 22/12/2026. Apenas dados públicos oficiais; apenas
 correlacionamos dados públicos. Alerta = sinal de revisão, nunca prova de
 irregularidade, fraude, crime ou sonegação.
 
-## Contratos (72)
+## Contratos (120; recorte inicial de 72 ampliado em 24/12/2026)
 - Fonte: dataset oficial IMPIC "Contratos Públicos - Portal Base - IMPIC -
   Contratos de 2012 a 2026", ficheiro `contratos2026.zip` (licença other-pd),
   https://dados.gov.pt/pt/datasets/66d72d488ca4b7cb2de28712/
@@ -42,3 +42,11 @@ irregularidade, fraude, crime ou sonegação.
 - Donos/titulares de empresa: sem fonte pública oficial confirmada (RCBE
   restrito); nenhuma relação societária é afirmada.
 - Homônimos nunca são fundidos sem coincidência de cargo/órgão/data/diploma.
+- Ampliação municipal (24/12/2026, `tools/extract_municipal.py`): +48
+  contratos do mesmo ficheiro oficial `contratos2026.zip`, entidade
+  adjudicante com nome oficial iniciado por "Município"/"Câmara Municipal"
+  (34 municípios), quotas ajuste direto 16, consulta prévia 12, concurso
+  público 12, acordo-quadro 8, máximo de 6 por município, fornecedor pessoa
+  coletiva (NIPC iniciado por 5). Total: 120 contratos.
+- Tribunal de Contas: fontes públicas verificadas e limites (sem API/dataset
+  aberto confirmado) em `docs/fontes-tribunal-de-contas.md`.

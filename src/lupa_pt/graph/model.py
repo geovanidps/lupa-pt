@@ -31,8 +31,8 @@ def build_graph(contracts, appointments):
         g.add_node(ent, tipo="EntidadePublica", nipc=c.nipc_adjudicante, nome=c.nome_adjudicante)
         g.add_node(forn, tipo="Fornecedor", nipc=c.nipc_adjudicatario, nome=c.nome_adjudicatario)
         g.add_node(con, tipo="Contrato", valor=c.preco_contratual, objeto=c.objeto)
-        g.add_edge(ent, con, relacao="adjudicou", fonte_oficial=c.url_oficial)
-        g.add_edge(con, forn, relacao="adjudicado_a", fonte_oficial=c.url_oficial)
+        g.add_edge(ent, con, relacao="adjudicou", fonte_oficial=c.url_oficial, nivel_evidencia="direta_confirmada")
+        g.add_edge(con, forn, relacao="adjudicado_a", fonte_oficial=c.url_oficial, nivel_evidencia="direta_confirmada")
     for a in appointments:
         gab = f"Gabinete:{a.gabinete_ou_orgao}"
         dip = f"Diploma:{a.diploma_referencia}"
@@ -46,9 +46,9 @@ def build_graph(contracts, appointments):
         g.add_node(gab, tipo="Gabinete", nome=a.gabinete_ou_orgao)
         g.add_node(dip, tipo="Diploma", referencia=a.diploma_referencia)
         g.add_edge(dip, pes, relacao=a.tipo_ato, cargo=a.cargo,
-                   data=str(a.data_efeitos), fonte_oficial=a.url_fonte)
+                   data=str(a.data_efeitos), fonte_oficial=a.url_fonte, nivel_evidencia="direta_confirmada")
         g.add_edge(pes, gab, relacao="exerce_em", cargo=a.cargo,
-                   fonte_oficial=a.url_fonte)
+                   fonte_oficial=a.url_fonte, nivel_evidencia="direta_confirmada")
     return g
 
 

@@ -334,4 +334,136 @@ def run_all(contracts, appointments, cfg):
     alerts += rule4_appointments(appointments, contracts, cfg)
     alerts += tfidf_similarity_alerts(contracts, cfg)
     alerts += isolation_forest_alerts(contracts, cfg)
+    alerts += rule5_supplier_entity_repeat(contracts, cfg)
+    alerts += rule6_noncompetitive_share(contracts, cfg)
+    alerts += rule7_just_below_threshold(contracts, cfg)
     return sorted(alerts, key=lambda a: a.score, reverse=True)
+
+
+def rule5_supplier_entity_repeat(contracts, cfg):
+    """Repetição fornecedor↔entidade: muitos contratos do mesmo par no recorte.
+    Correlação direta confirmada apenas contratual (mesmos NIPC oficiais)."""
+    r = cfg.get("regra5_repeticao_fornecedor_entidade", {})
+    minimo = r.get("min_contratos_par", 5)
+    alerts = []
+    by_pair = defaultdict(list)
+    for c in contracts:
+        by_pair[(c.nipc_adjudicante, c.nipc_adjudicatario)].append(c)
+    for (ent, forn), group in sorted(by_pair.items()):
+        if len(group) < minimo:
+            continue
+        total = sum(c.preco_contratual for c in group)
+        nome_ent = group[0].nome_adjudicante or ent
+        nome_forn = group[0].nome_adjudicatario or forn
+        procs = sorted({c.procedimento for c in group})
+        alerts.append(Alert(
+            regra="regra5_repeticao_fornecedor_entidade",
+            titulo=f"Repetição fornecedor–entidade: {nome_forn} × {nome_ent}",
+            score=round(min(1.0, len(group) / 10), 3),
+            fatores=[f"{len(group)} contratos do mesmo par entidade–fornecedor no recorte",
+                     f"valor total {total:.2f} EUR", f"procedimentos: {', '.join(procs)}"],
+            evidencias=sorted(c.id for c in group), links_oficiais=_links(group),
+            detalhe=_detalhe(
+                "O mesmo fornecedor (NIPC oficial) contratou repetidamente com a mesma entidade no recorte — recorrência a rever; pode ser contrato-quadro, especialização ou necessidade continuada legítima.",
+                f"≥{minimo} contratos do mesmo par entidade–fornecedor no recorte",
+                f"{len(group)} contratos somando {total:.2f} EUR",
+                f"{len(group)} contratos vs limiar {minimo}",
+                [f"Agrupados contratos por entidade {ent} + fornecedor {forn}.",
+                 f"Contados {len(group)} contratos e somado {total:.2f} EUR: acima do limiar."],
+                ["Procedimentos foram concorrenciais? Houve acordo-quadro vigente?",
+                 "Objetos são recorrentes/continuados ou fracionáveis num só contrato?",
+                 "Na base completa, o padrão mantém-se ou é efeito do recorte?"],
+                correlacao=(f"Correlação direta confirmada apenas contratual: mesmos NIPC oficiais "
+                            f"da entidade ({ent}) e do fornecedor ({forn}) nos registos citados. "
+                            "Sem correlação direta confirmada nesta fonte com funcionário público/"
+                            "nomeado específico, parentes ou amigos; parentesco/amizade não é "
+                            "inferido e não há fonte oficial pública que o declare."))))
+    return alerts
+
+
+def rule6_noncompetitive_share(contracts, cfg):
+    """Peso de procedimentos não concorrenciais por entidade vs pares do recorte.
+    Referência estatística oficial de contexto: TdC, Relatório de Acompanhamento
+    da Contratação Pública abrangida pelas Medidas Especiais (Lei n.º 30/2021) —
+    87,1% dos contratos MECP por procedimentos não concorrenciais (subconjunto
+    MECP, não é média geral nem limiar legal)."""
+    r = cfg.get("regra6_nao_concorrencial", {})
+    minimo = r.get("min_contratos_entidade", 8)
+    limiar = r.get("quota_maxima", 0.80)
+    alerts = []
+    by_entity = defaultdict(list)
+    for c in contracts:
+        by_entity[c.nipc_adjudicante].append(c)
+    quotas = {}
+    for ent, group in by_entity.items():
+        if len(group) >= minimo:
+            nc = [c for c in group if c.procedimento in ("ajuste_direto", "consulta_previa")]
+            quotas[ent] = (len(nc) / len(group), group, nc)
+    if len(quotas) < 2:
+        return alerts
+    mediana = statistics.median(q for q, _, _ in quotas.values())
+    for ent, (quota, group, nc) in sorted(quotas.items()):
+        if quota < limiar or quota <= mediana:
+            continue
+        nome_ent = group[0].nome_adjudicante or ent
+        alerts.append(Alert(
+            regra="regra6_nao_concorrencial",
+            titulo=f"Peso elevado de ajuste direto/consulta prévia: {nome_ent}",
+            score=round(quota, 3),
+            fatores=[f"{quota:.0%} dos contratos do recorte por ajuste direto/consulta prévia",
+                     f"mediana das entidades do recorte: {mediana:.0%}",
+                     f"{len(group)} contratos da entidade no recorte"],
+            evidencias=sorted(c.id for c in nc), links_oficiais=_links(nc),
+            detalhe=_detalhe(
+                "Entidade com quota de procedimentos não concorrenciais acima do limiar e da mediana dos pares do recorte. Contexto oficial: o Tribunal de Contas reportou 87,1% de procedimentos não concorrenciais nos contratos ao abrigo das Medidas Especiais (Lei n.º 30/2021) — subconjunto específico, não média geral nem limiar legal.",
+                f"quota ≥{limiar:.0%} e acima da mediana dos pares ({mediana:.0%}), com ≥{minimo} contratos",
+                f"{quota:.1%} ({len(nc)} de {len(group)} contratos) em {nome_ent} ({ent})",
+                f"{quota:.1%} observado vs limiar {limiar:.0%} vs mediana {mediana:.1%}",
+                [f"Agrupados {len(group)} contratos da entidade {ent} no recorte.",
+                 f"Contados {len(nc)} por ajuste direto/consulta prévia: quota {quota:.1%}.",
+                 "Quota acima do limiar e da mediana dos pares: sinal disparado."],
+                ["Fundamentação oficial de cada ajuste direto/consulta prévia.",
+                 "Objetos de baixo valor/urgentes justificam a quota?",
+                 "Na base completa do Portal BASE, a quota mantém-se?"])))
+    return alerts
+
+
+def rule7_just_below_threshold(contracts, cfg):
+    """Aglomeração logo abaixo do limite: vários contratos do mesmo par com
+    preço entre 80% e 100% do limite configurável do procedimento."""
+    r = cfg.get("regra7_logo_abaixo_limite", {})
+    minimo = r.get("min_contratos", 3)
+    fracao_min = r.get("fracao_minima_limite", 0.8)
+    limites = cfg.get("regra1_fracionamento", {}).get("limites_ccp_eur", {})
+    alerts = []
+    by_pair = defaultdict(list)
+    for c in contracts:
+        limite = limites.get(c.procedimento)
+        if limite and fracao_min * limite <= c.preco_contratual < limite:
+            by_pair[(c.nipc_adjudicante, c.nipc_adjudicatario, c.procedimento)].append(c)
+    for (ent, forn, proc), group in sorted(by_pair.items()):
+        if len(group) < minimo:
+            continue
+        limite = limites[proc]
+        total = sum(c.preco_contratual for c in group)
+        alerts.append(Alert(
+            regra="regra7_logo_abaixo_limite",
+            titulo=f"Contratos logo abaixo do limite de {proc}: {group[0].nome_adjudicatario or forn}",
+            score=round(min(1.0, total / limite), 3),
+            fatores=[f"{len(group)} contratos entre {fracao_min:.0%} e 100% do limite configurável de {limite} EUR",
+                     f"soma {total:.2f} EUR"],
+            evidencias=sorted(c.id for c in group), links_oficiais=_links(group),
+            detalhe=_detalhe(
+                "Vários contratos do mesmo par entidade–fornecedor com preço imediatamente abaixo do limite configurável do procedimento — padrão de aglomeração junto ao limiar a rever; preços de mercado podem coincidir legitimamente com essa faixa.",
+                f"≥{minimo} contratos com preço entre {fracao_min:.0%} e 100% de {limite} EUR ({proc})",
+                f"{len(group)} contratos somando {total:.2f} EUR",
+                f"preços individuais {[round(c.preco_contratual,2) for c in group]} vs limite {limite} EUR",
+                [f"Selecionados contratos {proc} do par {ent} × {forn} na faixa {fracao_min:.0%}–100% do limite.",
+                 f"Contados {len(group)} contratos: acima do limiar de {minimo}."],
+                ["Objetos são a mesma necessidade repartida ou necessidades distintas?",
+                 "Preço base e fundamentação oficial de cada contrato.",
+                 "Confirmar limite vigente do CCP na fonte oficial."],
+                correlacao=(f"Correlação direta confirmada apenas contratual: mesmos NIPC oficiais "
+                            f"({ent} × {forn}) nos registos citados. Sem correlação direta confirmada "
+                            "nesta fonte com funcionário público/nomeado, parentes ou amigos."))))
+    return alerts

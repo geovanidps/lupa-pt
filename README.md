@@ -117,6 +117,29 @@ supervisionada (Isolation Forest, contamination 0,1) marca os outliers.
 Conferir justificação de preço/prazo no objeto e na fundamentação oficial e
 comparar com pares do mesmo CPV fora do recorte.
 
+
+### Regra 5 — Repetição fornecedor–entidade (`regra5_repeticao_fornecedor_entidade`)
+5 ou mais contratos do mesmo par entidade–fornecedor no recorte. Correlação
+direta confirmada apenas contratual (mesmos NIPC oficiais); sem correlação
+confirmada com funcionário/nomeado, parentes ou amigos.
+
+### Regra 6 — Peso de procedimentos não concorrenciais (`regra6_nao_concorrencial`)
+Entidade com 80% ou mais dos contratos do recorte por ajuste direto/consulta
+prévia e acima da mediana dos pares. Contexto oficial: o Tribunal de Contas
+reportou 87,1% de procedimentos não concorrenciais nos contratos das Medidas
+Especiais (Lei n.º 30/2021) — subconjunto específico, não média geral nem
+limiar legal. Ver `docs/fontes-tribunal-de-contas.md`.
+
+### Regra 7 — Logo abaixo do limite (`regra7_logo_abaixo_limite`)
+3 ou mais contratos do mesmo par com preço entre 80% e 100% do limite
+configurável do procedimento — aglomeração junto ao limiar a rever.
+
+### Níveis de evidência das correlações
+Direta confirmada (mesmo identificador oficial em registos citados), indireta
+documentada (vínculo publicado em fonte oficial pública, com link) ou sem
+correlação confirmada. Parentesco/amizade nunca são inferidos por sobrenome
+ou coincidência; não há fonte oficial pública que os declare (RCBE restrito).
+
 ## Detalhe de cada alerta
 Cada alerta traz `detalhe` legível: regra, limiar configurado, valor observado,
 comparação, passo a passo de como foi sinalizado, fatores, evidências com
@@ -125,8 +148,8 @@ significa e a correlação com funcionários públicos/nomeados e empresas
 terceiras — só afirmada com evidência oficial checada; sem ela, o painel diz
 explicitamente "sem correlação direta confirmada nesta fonte".
 
-Dashboard: `index.html` na raiz (GitHub Pages) — dashboard offline com
-recorte real público oficial, detalhe por contrato, filtros, gráficos, tabelas e exportação.
+Dashboard: `index.html` na raiz (GitHub Pages) (dashboard offline com
+recorte real público oficial, detalhe por contrato, filtros, gráficos, tabelas e exportação).
 
 ## Painel expansível e testes DevOps
 Homologação web modular (`window.LUPA_MODULES`): teia de relações com fonte
@@ -138,7 +161,7 @@ passar (`pytest` + `tests/test_painel.py` + `node --check`), evidência
 registrada, nunca declarar concluído sem verificação.
 
 ## Dados reais da homologação
-`data/real/` traz 72 contratos oficiais Portal BASE/IMPIC e 108 nomeações
+`data/real/` traz 120 contratos oficiais Portal BASE/IMPIC (inclui 48 municipais de 34 municípios) e 108 nomeações
 oficiais de 9 gabinetes/ministérios do XXV Governo, extraídos em 22/12/2026.
 Proveniência e critério em `data/real/PROVENIENCIA.md`; regenerar painel com
 `.venv/bin/python tools/build_panel.py`. Estes dados são públicos e o
