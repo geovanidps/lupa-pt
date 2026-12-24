@@ -9,7 +9,7 @@ Portal Mais Transparência e página de Nomeações do XXV Governo Constituciona
 Nenhuma URL de API ou campo não confirmado é inventado: os adaptadores são
 desacoplados e `data/samples/` traz dados sintéticos para rodar offline.
 
-## Uso (recorte real oficial; amostras sintéticas para testes)
+## Uso (recorte real oficial; amostras sintéticas)
 
 ```bash
 python3 -m venv .venv
@@ -50,12 +50,12 @@ explicitamente "sem correlação direta confirmada nesta fonte".
 Dashboard: `index.html` na raiz (GitHub Pages) — dashboard offline com
 recorte real público oficial, detalhe por contrato, filtros, gráficos, tabelas e exportação.
 
-## Painel expansível e testes DevOps
+## Painel expansível e DevOps
 Homologação web modular (`window.LUPA_MODULES`): teia de relações com fonte
 oficial em cada aresta, donos só com fonte pública confirmada (RCBE restrito;
 sem ela, NIPC + "titulares: sem fonte pública confirmada"). Expandir: novo
 adaptador em `ingestion/`, nova regra em `detection/`, novo tipo de nó na
-teia — sempre com teste. Ciclo DevOps: testar → corrigir → retestar até
+teia. Ciclo DevOps: testar → corrigir → retestar até
 passar (`pytest` + `tests/test_painel.py` + `node --check`), evidência
 registrada, nunca declarar concluído sem verificação.
 
@@ -65,7 +65,7 @@ oficiais de 9 gabinetes/ministérios do XXV Governo, extraídos em 22/12/2026.
 Proveniência e critério em `data/real/PROVENIENCIA.md`; regenerar painel com
 `.venv/bin/python tools/build_panel.py`. Estes dados são públicos e o
 lupa-pt apenas correlaciona dados públicos; sinal de revisão não é prova de
-irregularidade. `data/samples/` continua sintético e rotulado, só para testes.
+irregularidade. `data/samples/` continua sintético e rotulado.
 
 ## Licença
 Proprietária — © 2026 Geovane Oliveira, todos os direitos reservados.
