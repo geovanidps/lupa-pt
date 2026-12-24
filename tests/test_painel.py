@@ -3,7 +3,8 @@ import json, re, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HTML = (ROOT / "homologacao/index.html").read_text(encoding="utf-8")
+_hp = ROOT / "homologacao/index.html"
+HTML = (_hp if _hp.exists() else ROOT / "index.html").read_text(encoding="utf-8")
 
 def embedded():
     m = re.search(r"const DATA=(\{.*?\});\n", HTML, re.S)
@@ -82,7 +83,7 @@ def test_aviso_e_privacidade():
 
 def test_so_rgpd_portugal_ue():
     assert "LG"+"PD" not in HTML and "RGPD (Portugal/UE)" in HTML
-    for rel in ["README.md", "homologacao/HOMOLOGACAO.md"]:
+    for rel in [r for r in ["README.md", "homologacao/HOMOLOGACAO.md"] if (ROOT/r).exists()]:
         assert "LG"+"PD" not in (ROOT / rel).read_text(encoding="utf-8"), rel
 
 def test_detalhe_alerta_passo_a_passo_e_correlacao():

@@ -1,8 +1,8 @@
-# Comparação de preços — contratual vs referência oficial (homologação)
+# Comparação de preços — contratual vs referência oficial (versão pública)
 
 Gerado por `tools/build_panel.py` a partir de `data/real/contracts.json`
 (Portal BASE/IMPIC via dados.gov.pt, recorte real oficial de 120
-contratos). Homologação, sem publicação. Alerta é sinal de revisão, nunca
+contratos). Versão pública publicada com autorização do autor. Alerta é sinal de revisão, nunca
 prova de irregularidade, sobrepreço ou poupança. Só RGPD; nenhum
 identificador fiscal pessoal; estes dados são públicos e apenas
 correlacionamos dados públicos oficiais.

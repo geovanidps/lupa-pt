@@ -1,6 +1,6 @@
-# Custos e gastos por gabinete (homologação)
+# Custos e gastos por gabinete (versão pública)
 
-Gerado por `tools/build_panel.py` a partir de `data/real/appointments.json` (páginas oficiais de nomeações do XXV Governo, portugal.gov.pt) e `data/real/contracts.json` (Portal BASE/IMPIC via dados.gov.pt). Homologação, sem publicação. Só RGPD; nenhum identificador fiscal pessoal; dados públicos, apenas correlacionados; custo publicado não é prova de irregularidade ou desvio.
+Gerado por `tools/build_panel.py` a partir de `data/real/appointments.json` (páginas oficiais de nomeações do XXV Governo, portugal.gov.pt) e `data/real/contracts.json` (Portal BASE/IMPIC via dados.gov.pt). Versão pública publicada com autorização do autor. Só RGPD; nenhum identificador fiscal pessoal; dados públicos, apenas correlacionados; custo publicado não é prova de irregularidade ou desvio.
 
 Cobertura: 103/108 nomeados com rendimento publicado; soma bruta mensal publicada 444 787,17 €. Recorte = 12 primeiras linhas oficiais de cada gabinete, não o gabinete completo; sem rendimento publicado nunca é estimado. Anual = 12 × mensal (referência aritmética, não custo anual oficial).
 

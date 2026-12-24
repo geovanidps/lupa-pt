@@ -1,7 +1,7 @@
-# Gastos supérfluos ou inerentes à função/gabinete — verificação validada (homologação)
+# Gastos supérfluos ou inerentes à função/gabinete — verificação validada (versão pública)
 
 Gerado por `tools/build_panel.py` a partir dos 120 contratos reais
-e 108 nomeações do recorte oficial. Homologação, sem publicação.
+e 108 nomeações do recorte oficial. Versão pública publicada com autorização do autor.
 Método: busca por termos no objeto/CPV (alimentação, catering, Natal,
 concerto, animação, promoção/marca, publicidade, alojamento, evento,
 transporte, combustível, comunicações, equipamento) e classificação manual

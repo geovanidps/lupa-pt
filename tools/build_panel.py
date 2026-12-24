@@ -47,12 +47,12 @@ footer=('<footer><strong>Estes dados são públicos.</strong> O lupa-pt apenas c
  'oficiais (Portal BASE/IMPIC via dados.gov.pt, Diário da República e portugal.gov.pt) para gerar '
  '<strong>sinais de revisão</strong> para auditoria humana. Sinal de revisão não é prova de irregularidade, '
  'fraude, crime ou sonegação, e não imputa conduta a nenhuma pessoa ou empresa. '
- 'Fontes oficiais em cada registo e na secção de fontes. Homologação, sem publicação.</footer>')
+ 'Fontes oficiais em cada registo e na secção de fontes. Versão pública publicada com autorização do autor.</footer>')
 html=re.sub(r"<footer>.*?</footer>",footer,html,count=1,flags=re.S)
 # privacidade: rendimentos oficiais; sem identificador fiscal pessoal
 html=html.replace("Sem rendimentos, contactos, documentos, dados sensíveis ou de saúde.",
  "Rendimentos só quando publicados oficialmente para o cargo; nenhum identificador fiscal pessoal é recolhido ou exibido; sem contactos, documentos, dados sensíveis ou de saúde.")
-html=html.replace("amostras sintéticas nesta homologação;","recorte real oficial nesta homologação;")
+html=html.replace("amostras sintéticas nesta homologação;","recorte real oficial nesta versão pública;")
 # tabela contratos com nomes + botão detalhe; nomeações com rendimento oficial
 old_tab=re.search(r'table\("tabContratos".*?\ntable\("tabNomeacoes".*?\n',html,re.S)
 new_tab='''function contractDetail(c){const box=$("contratoDetalhe");box.replaceChildren();
@@ -433,11 +433,11 @@ def _md_stats(rotulo, s):
     return (f"| {rotulo} | {s['unidades']} | {_eur(s['media'])} | {_eur(s['mediana'])} "
             f"| {_eur(s['total'])} | {_pct(s['ponderada'])} | {_pct(s['media_pct'])} "
             f"| {_pct(s['mediana_pct'])} | {s['acima']}/{s['igual']}/{s['abaixo']} |")
-_rel = f"""# Comparação de preços — contratual vs referência oficial (homologação)
+_rel = f"""# Comparação de preços — contratual vs referência oficial (versão pública)
 
 Gerado por `tools/build_panel.py` a partir de `data/real/contracts.json`
 (Portal BASE/IMPIC via dados.gov.pt, recorte real oficial de {len(contracts)}
-contratos). Homologação, sem publicação. Alerta é sinal de revisão, nunca
+contratos). Versão pública publicada com autorização do autor. Alerta é sinal de revisão, nunca
 prova de irregularidade, sobrepreço ou poupança. Só RGPD; nenhum
 identificador fiscal pessoal; estes dados são públicos e apenas
 correlacionamos dados públicos oficiais.
@@ -622,11 +622,11 @@ html = re.sub(r'<section class="card" id="custos-gabinetes">.*?</section>\n', ''
 html = html.replace('<section class="card" id="comparacao-precos">',
                     _seccao_gab + '<section class="card" id="comparacao-precos">', 1)
 html_path.write_text(html, encoding="utf-8")
-_rel_gab = ("# Custos e gastos por gabinete (homologação)\n\nGerado por "
+_rel_gab = ("# Custos e gastos por gabinete (versão pública)\n\nGerado por "
  "`tools/build_panel.py` a partir de `data/real/appointments.json` (páginas "
  "oficiais de nomeações do XXV Governo, portugal.gov.pt) e "
  "`data/real/contracts.json` (Portal BASE/IMPIC via dados.gov.pt). "
- "Homologação, sem publicação. Só RGPD; nenhum identificador fiscal pessoal; "
+ "Versão pública publicada com autorização do autor. Só RGPD; nenhum identificador fiscal pessoal; "
  "dados públicos, apenas correlacionados; custo publicado não é prova de "
  "irregularidade ou desvio.\n\n"
  f"Cobertura: {_tot_com}/{len(appts)} nomeados com rendimento publicado; "
@@ -788,11 +788,11 @@ def _md_top(titulo, md):
     return (f"\n## Maiores gastos — {titulo} (top 10 por preço contratual)\n\n"
             f"| {titulo} | Contratos | Total contratual | % do total | Média/contrato |\n"
             "|---|---:|---:|---:|---:|\n" + md)
-_rel_cg = f"""# Custos e gastos — contratos e nomeações (homologação)
+_rel_cg = f"""# Custos e gastos — contratos e nomeações (versão pública)
 
 Gerado por `tools/build_panel.py` a partir de `data/real/contracts.json`
 (Portal BASE/IMPIC via dados.gov.pt) e `data/real/appointments.json`
-(páginas oficiais de nomeações do XXV Governo). Homologação, sem publicação.
+(páginas oficiais de nomeações do XXV Governo). Versão pública publicada com autorização do autor.
 Recorte parcial: {len(contracts)} contratos e {len(appts)} nomeações.
 Só RGPD; nenhum identificador fiscal pessoal; dados públicos, apenas
 correlacionados. Concentração de gasto é sinal de revisão quando sinalizada,
@@ -966,10 +966,10 @@ _anchor_sup = '<section class="card" id="comparacao-precos">'
 assert _anchor_sup in html
 html = html.replace(_anchor_sup, _seccao_sup + _anchor_sup, 1)
 html_path.write_text(html, encoding="utf-8")
-_rel_sup = f"""# Gastos supérfluos ou inerentes à função/gabinete — verificação validada (homologação)
+_rel_sup = f"""# Gastos supérfluos ou inerentes à função/gabinete — verificação validada (versão pública)
 
 Gerado por `tools/build_panel.py` a partir dos {len(contracts)} contratos reais
-e {len(appts)} nomeações do recorte oficial. Homologação, sem publicação.
+e {len(appts)} nomeações do recorte oficial. Versão pública publicada com autorização do autor.
 Método: busca por termos no objeto/CPV (alimentação, catering, Natal,
 concerto, animação, promoção/marca, publicidade, alojamento, evento,
 transporte, combustível, comunicações, equipamento) e classificação manual
@@ -1046,8 +1046,8 @@ _privacidade = '''<h2 id="privacidade-rgpd">🔐 Privacidade e proteção de dad
 '''
 html = html_path.read_text(encoding="utf-8")
 html = re.sub(r'<h2[^>]*>🔐 Privacidade.*?</ul></div>\n', _privacidade, html, count=1, flags=re.S)
-html = html.replace('Fontes oficiais em cada registo e na secção de fontes. Homologação, sem publicação.</footer>',
+html = html.replace('Fontes oficiais em cada registo e na secção de fontes. Versão pública publicada com autorização do autor.</footer>',
  'Responsável: Geovane Oliveira · <a href="#privacidade-rgpd">Privacidade e direitos (RGPD)</a> · '
- 'Fontes oficiais em cada registo e na secção de fontes. Homologação, sem publicação.</footer>')
+ 'Fontes oficiais em cada registo e na secção de fontes. Versão pública publicada com autorização do autor.</footer>')
 html_path.write_text(html, encoding="utf-8")
 print("privacidade rgpd: aviso completo aplicado")

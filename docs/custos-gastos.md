@@ -1,8 +1,8 @@
-# Custos e gastos — contratos e nomeações (homologação)
+# Custos e gastos — contratos e nomeações (versão pública)
 
 Gerado por `tools/build_panel.py` a partir de `data/real/contracts.json`
 (Portal BASE/IMPIC via dados.gov.pt) e `data/real/appointments.json`
-(páginas oficiais de nomeações do XXV Governo). Homologação, sem publicação.
+(páginas oficiais de nomeações do XXV Governo). Versão pública publicada com autorização do autor.
 Recorte parcial: 120 contratos e 108 nomeações.
 Só RGPD; nenhum identificador fiscal pessoal; dados públicos, apenas
 correlacionados. Concentração de gasto é sinal de revisão quando sinalizada,
