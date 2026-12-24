@@ -1,4 +1,4 @@
-# Limiares configuráveis do lupa-pt. Valores de referência do MVP;
+# Limiares configuráveis do lupa-pt. Valores de referência do sistema;
 # confirmar limites vigentes do CCP na fonte oficial antes de uso real.
 regra1_fracionamento:
   janela_dias: 90

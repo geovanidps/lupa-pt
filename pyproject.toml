@@ -7,7 +7,7 @@ name = "lupa-pt"
 version = "0.1.0"
 authors = [{name = "Geovane Oliveira"}]
 license = {text = "Proprietary - Copyright (c) 2026 Geovane Oliveira. All rights reserved."}
-description = "MVP de deteção de indícios estatísticos de risco em contratações públicas e nomeações em Portugal (dados públicos oficiais)"
+description = "Sistema de deteção de indícios estatísticos de risco em contratações públicas e nomeações em Portugal (dados públicos oficiais)"
 requires-python = ">=3.11"
 dependencies = [
   "networkx>=3.2",

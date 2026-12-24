@@ -1,6 +1,6 @@
 # lupa-pt
 
-MVP em Python para detectar **indícios estatísticos de risco** (sinais de revisão,
+Sistema em Python para detectar **indícios estatísticos de risco** (sinais de revisão,
 nunca prova de fraude, crime ou ilegalidade) em contratações públicas e nomeações
 de gabinetes em Portugal, usando apenas dados públicos oficiais.
 
