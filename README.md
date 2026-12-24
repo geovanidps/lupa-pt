@@ -34,10 +34,17 @@ documentos ou dados sensíveis. Anti-homonímia obrigatória. Retenção mínima
 revisão periódica em uso real. Direitos de acesso, retificação, oposição e
 apagamento quando aplicáveis (RGPD arts. 15–21), com
 correção na fonte oficial. Painel de homologação offline, sem cookies/rastreio.
-Contato e pedidos RGPD (acesso, retificação, oposição ou apagamento, quando
-aplicáveis): pelas **Issues do repositório `geovanidps/lupa-pt` no GitHub**.
-Pedido fundamentado remove o registo do lupa-pt e mantém apenas a referência
-ao diploma/fonte oficial.
+Responsável pelo tratamento: Geovane Oliveira. Fundamento: interesses
+legítimos de transparência e liberdade de expressão e informação (RGPD
+art. 6.º, n.º 1, al. f), e art. 85.º; Lei n.º 58/2019, art. 24.º), só com
+dados já publicados oficialmente. Aviso completo (categorias, fontes,
+conservação, destinatários/alojamento GitHub Pages, direitos e reclamação
+à CNPD) na secção "Privacidade e proteção de dados" do painel e em
+`docs/conformidade-rgpd-leis-pt.md`. Contato e pedidos RGPD (acesso,
+retificação, oposição ou apagamento, quando aplicáveis): pelas **Issues do
+repositório `geovanidps/lupa-pt` no GitHub** — canal público, não incluir
+documentos de identificação nem dados sensíveis. Pedido fundamentado remove
+o registo do lupa-pt e mantém apenas referência genérica à fonte oficial.
 
 ## Alertas e regras — o que cada um significa e como funciona
 
@@ -140,6 +147,22 @@ documentada (vínculo publicado em fonte oficial pública, com link) ou sem
 correlação confirmada. Parentesco/amizade nunca são inferidos por sobrenome
 ou coincidência; não há fonte oficial pública que os declare (RCBE restrito).
 
+## Custos e gastos por gabinete
+
+Secção do painel (`custos-gabinetes`) com a soma dos rendimentos brutos/líquidos
+mensais **publicados oficialmente** nas páginas de nomeações do XXV Governo
+(portugal.gov.pt), só dos nomeados do recorte (12 primeiras linhas oficiais de
+cada um dos 9 gabinetes — não o gabinete completo). Cobertura declarada por
+gabinete (103/108 nomeados com rendimento publicado; soma bruta mensal publicada
+444 787,17 €); quem não tem rendimento publicado nunca é estimado. A coluna
+anual é referência aritmética (12 × mensal), não custo anual oficial. Não é o
+custo total do gabinete (exclui restantes membros, encargos patronais,
+instalações, viaturas e ajudas de custo). Contratos públicos são gasto da
+entidade adjudicante, não do gabinete: no recorte de 120 contratos
+(Portal BASE/IMPIC) nenhum tem como adjudicante um destes ministérios/gabinetes
+(recorte de saúde e municípios). Detalhe e fontes em `docs/custos-gabinetes.md`.
+Custo publicado não é sinal de irregularidade nem prova de desvio.
+
 ## Detalhe de cada alerta
 Cada alerta traz `detalhe` legível: regra, limiar configurado, valor observado,
 comparação, passo a passo de como foi sinalizado, fatores, evidências com
@@ -148,7 +171,7 @@ significa e a correlação com funcionários públicos/nomeados e empresas
 terceiras — só afirmada com evidência oficial checada; sem ela, o painel diz
 explicitamente "sem correlação direta confirmada nesta fonte".
 
-Dashboard: `index.html` na raiz (GitHub Pages) (dashboard offline com
+Ambiente web de homologação: `homologacao/index.html` (dashboard offline com
 recorte real público oficial, detalhe por contrato, filtros, gráficos, tabelas e exportação).
 
 ## Painel expansível e testes DevOps

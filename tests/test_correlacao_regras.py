@@ -97,7 +97,7 @@ def test_recorte_real_municipal_e_privacidade():
     for c in contracts:  # só pessoa coletiva, sem identificador pessoal
         assert c["nipc_adjudicatario"].startswith("5")
         assert c["url_oficial"].startswith("https://www.base.gov.pt/")
-    painel = (ROOT / "index.html").read_text()
+    painel = (ROOT / "homologacao/index.html").read_text()
     for proibido in ("MVP", "ALICE", "LGPD", "innerHTML"):
         assert proibido not in painel, proibido
     assert "regra interna do sistema disparou" in painel

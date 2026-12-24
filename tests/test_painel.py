@@ -3,7 +3,7 @@ import json, re, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HTML = (ROOT / "index.html").read_text(encoding="utf-8")
+HTML = (ROOT / "homologacao/index.html").read_text(encoding="utf-8")
 
 def embedded():
     m = re.search(r"const DATA=(\{.*?\});\n", HTML, re.S)
@@ -82,7 +82,7 @@ def test_aviso_e_privacidade():
 
 def test_so_rgpd_portugal_ue():
     assert "LG"+"PD" not in HTML and "RGPD (Portugal/UE)" in HTML
-    for rel in ["README.md"]:
+    for rel in ["README.md", "homologacao/HOMOLOGACAO.md"]:
         assert "LG"+"PD" not in (ROOT / rel).read_text(encoding="utf-8"), rel
 
 def test_detalhe_alerta_passo_a_passo_e_correlacao():
@@ -165,3 +165,143 @@ def test_comparacao_precos_referencia_oficial():
     # maior desvio com link oficial
     assert "12397876" in HTML and "12397876" in rel
     assert "https://www.base.gov.pt/Base4/pt/detalhe/?type=contratos&id=12397876" in rel
+
+def test_custos_gabinetes_valores_oficiais_e_cobertura():
+    import collections
+    appts = json.loads((ROOT/"data/real/appointments.json").read_text(encoding="utf-8"))
+    gab = collections.defaultdict(list)
+    for a in appts: gab[a["gabinete_ou_orgao"]].append(a)
+    assert len(gab) == 9 and len(appts) == 108
+    com = [a for a in appts if a.get("rendimento_bruto_eur") is not None]
+    assert len(com) == 103
+    assert round(sum(a["rendimento_bruto_eur"] for a in com), 2) == 444787.17
+    assert HTML.count('id="custos-gabinetes"') == 1
+    for token in ["Custos e gastos por gabinete", "103 de 108",
+                  "444 787,17 €", "62 899,17 €", "42 734,00 €",
+                  "12 primeiras linhas", "nunca é estimado",
+                  "Contratos públicos ≠ gasto do gabinete",
+                  "Não é o custo total", "portugal.gov.pt"]:
+        assert token in HTML, token
+    # nenhum contrato do recorte é de ministério/gabinete destes 9
+    contracts = json.loads((ROOT/"data/real/contracts.json").read_text(encoding="utf-8"))
+    assert not [c for c in contracts if "Minist" in c["nome_adjudicante"]
+                or "Gabinete" in c["nome_adjudicante"]]
+    rel = (ROOT/"docs/custos-gabinetes.md").read_text(encoding="utf-8")
+    assert "444 787,17 €" in rel and "103/108" in rel
+    readme = (ROOT/"README.md").read_text(encoding="utf-8")
+    assert "## Custos e gastos por gabinete" in readme
+    for proibido in ["MVP", "ALICE", "LG" + "PD", "NI" + "F"]:
+        assert proibido not in HTML, proibido
+
+def test_custos_gastos_contratos_e_nomeacoes():
+    import collections, statistics
+    contracts = json.loads((ROOT/"data/real/contracts.json").read_text(encoding="utf-8"))
+    appts = json.loads((ROOT/"data/real/appointments.json").read_text(encoding="utf-8"))
+    assert len(contracts) == 120 and len(appts) == 108
+    tot = sum(c["preco_contratual"] or 0 for c in contracts)
+    assert round(tot, 2) == 18221836.73
+    assert round(sum(c["preco_base"] or 0 for c in contracts), 2) == 33753215.01
+    assert sum(1 for c in contracts if (c["preco_base"] or 0) > 0) == 113
+    ef = [c for c in contracts if (c.get("preco_total_efetivo") or 0) > 0]
+    assert len(ef) == 9
+    assert round(sum(c["preco_total_efetivo"] for c in ef), 2) == 200023.21
+    vals = [c["preco_contratual"] for c in contracts]
+    assert round(statistics.mean(vals), 2) == 151848.64
+    assert round(statistics.median(vals), 2) == 9871.00
+    def top(chave):
+        d = collections.defaultdict(lambda: [0, 0.0])
+        for c in contracts:
+            d[chave(c)][0] += 1; d[chave(c)][1] += c["preco_contratual"] or 0
+        return sorted(d.items(), key=lambda kv: -kv[1][1])[:10]
+    ent = top(lambda c: c["nome_adjudicante"])
+    assert ent[0][0] == "Município do Seixal" and ent[0][1][0] == 1
+    assert round(ent[0][1][1], 2) == 6034158.19
+    forn = top(lambda c: c["nome_adjudicatario"])
+    assert forn[0][0] == "THAMES Lda"
+    proc = top(lambda c: c["procedimento_original"])
+    assert proc[0][1][0] == 38 and round(proc[0][1][1], 2) == 7629778.24
+    cpv = top(lambda c: c["cpv"])
+    assert cpv[0][0] == "45214200-2"
+    brutos = [a["rendimento_bruto_eur"] for a in appts
+              if a.get("rendimento_bruto_eur") is not None]
+    liquidos = [a["rendimento_liquido_eur"] for a in appts
+                if a.get("rendimento_liquido_eur") is not None]
+    assert len(brutos) == 103 and len(appts) - len(brutos) == 5
+    assert round(sum(brutos), 2) == 444787.17
+    assert round(sum(liquidos), 2) == 281344.45
+    assert round(statistics.mean(brutos), 2) == 4318.32
+    assert round(statistics.median(brutos), 2) == 4152.00
+    assert round(statistics.mean(liquidos), 2) == 2731.50
+    assert round(statistics.median(liquidos), 2) == 2648.25
+    assert HTML.count('id="custos-gastos"') == 1
+    rel = (ROOT/"docs/custos-gastos.md").read_text(encoding="utf-8")
+    for txt in (HTML, rel):
+        for token in ["Custos e gastos", "18 221 836,73 €",
+                      "33 753 215,01 €", "200 023,21 €", "9 de 120",
+                      "151 848,64 €", "9 871,00 €", "Município do Seixal",
+                      "THAMES Lda", "444 787,17 €", "281 344,45 €",
+                      "5 337 446,04 €", "3 376 133,40 €",
+                      "não prova de pagamento", "sinal de revisão"]:
+            assert token in txt, token
+    for token in ["não afirma despesa real", "Estimativa anual simples",
+                  "risco de transparência e de auditoria"]:
+        assert token in HTML, token
+    # sem regressão: secções vizinhas intactas e únicas
+    assert HTML.count('id="custos-gabinetes"') == 1
+    assert HTML.count('id="comparacao-precos"') == 1
+    assert "innerHTML" not in HTML
+
+def test_gastos_superfluos_classificacao_validada():
+    contracts = json.loads((ROOT/"data/real/contracts.json").read_text(encoding="utf-8"))
+    by_id = {c["id"]: c for c in contracts}
+    b_ids = ["12403995","12397260","12390014","12391923","12396094",
+             "12436622","12408633","12412984"]
+    a_ids = ["12429003","12429142","12445205","12451017","12397704",
+             "12414079","12405408","12445950","12380006"]
+    assert set(b_ids + a_ids) <= set(by_id)
+    total = sum(c["preco_contratual"] or 0 for c in contracts)
+    assert round(total, 2) == 18221836.73
+    assert round(sum(by_id[i]["preco_contratual"] for i in b_ids), 2) == 146205.98
+    assert round(sum(by_id[i]["preco_contratual"] for i in a_ids), 2) == 422016.79
+    # objetos-chave conferidos no registo oficial
+    assert "catering" in by_id["12403995"]["objeto"].lower()
+    assert "Bacalhau Cabaz Natal" in by_id["12397260"]["objeto"]
+    assert "Refeitório Escolar" in by_id["12429003"]["objeto"]
+    assert "TRANSPORTE DE SUCATA" in by_id["12405408"]["objeto"]
+    assert HTML.count('id="gastos-superfluos"') == 1
+    rel = (ROOT/"docs/gastos-superfluos.md").read_text(encoding="utf-8")
+    for txt in (HTML, rel):
+        for token in ["146 205,98 €", "422 016,79 €", "sem evidência",
+                      "gasto particular", "ajudas de custo",
+                      "12403995", "12397260", "12429003"]:
+            assert token in txt, token
+    for i in b_ids + a_ids:
+        assert by_id[i]["url_oficial"] in rel
+    assert "innerHTML" not in HTML
+    assert HTML.count('id="custos-gastos"') == 1
+    assert HTML.count('id="comparacao-precos"') == 1
+
+def test_conformidade_rgpd_aviso_completo_e_sem_dados_excessivos():
+    for token in ['id="privacidade-rgpd"', "Responsável pelo tratamento",
+                  "Geovane Oliveira", "art. 6.º, n.º 1, alínea f)",
+                  "art. 85.º do RGPD", "Lei n.º 58/2019", "art. 14.º",
+                  "Comissão Nacional de Proteção de Dados (CNPD)",
+                  "Issues são públicas", "sem cookies próprios",
+                  "sem localStorage", "GitHub Pages", "Lei n.º 26/2016",
+                  "other-pd", "nunca aos dados oficiais"]:
+        assert token in HTML, token
+    assert HTML.count('id="privacidade-rgpd"') == 1
+    d = embedded()
+    # nenhum NIF pessoal: fornecedores/adjudicantes só coletivas (NIPC 5...)
+    for c in d["contracts"]:
+        assert c["nipc_adjudicatario"].startswith("5") and len(c["nipc_adjudicatario"]) == 9
+        assert c["nipc_adjudicante"].startswith("5")
+    # nomeações: só campos minimizados, sem contactos/documentos
+    permitidos = {"nome_completo", "cargo", "gabinete_ou_orgao", "tipo_ato",
+                  "data_efeitos", "diploma_referencia", "url_fonte",
+                  "rendimento_bruto_eur", "rendimento_liquido_eur",
+                  "rendimento_nota", "origem"}
+    for a in d["appointments"]:
+        assert set(a) <= permitidos
+    for proibido in ["localStorage", "document.cookie", "innerHTML", "gtag"]:
+        assert proibido not in HTML or proibido == "localStorage" and "sem localStorage" in HTML

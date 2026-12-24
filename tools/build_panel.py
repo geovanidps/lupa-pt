@@ -3,7 +3,7 @@ Idempotente: substitui const DATA e textos de origem/rodapé."""
 import json, re, subprocess, sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-html_path=ROOT/"index.html"; html=html_path.read_text(encoding="utf-8")
+html_path=ROOT/"homologacao/index.html"; html=html_path.read_text(encoding="utf-8")
 cli=json.loads(subprocess.run([sys.executable,"-m","lupa_pt.cli"],cwd=ROOT,
     capture_output=True,text=True,check=True).stdout)
 contracts=json.loads((ROOT/"data/real/contracts.json").read_text(encoding="utf-8"))
@@ -541,3 +541,513 @@ print(f"comparacao precos: unidades={_aj['unidades']} media={_aj['media']:.2f} "
       f"mediana={_aj['mediana']:.2f} total={_aj['total']:.2f} "
       f"acima/igual/abaixo={_aj['acima']}/{_aj['igual']}/{_aj['abaixo']} "
       f"sem_base={len(_sem_base)}")
+
+# --- Custos e gastos por gabinete (só rendimentos oficiais publicados) ---
+import collections as _col, html as _h
+_gab = _col.defaultdict(list)
+for _a in appts: _gab[_a["gabinete_ou_orgao"]].append(_a)
+_linhas_gab = []
+for _nome, _v in _gab.items():
+    _com = [x for x in _v if x.get("rendimento_bruto_eur") is not None]
+    _sem = [x for x in _v if x.get("rendimento_bruto_eur") is None]
+    _bruto = sum(x["rendimento_bruto_eur"] for x in _com)
+    _liq = sum(x.get("rendimento_liquido_eur") or 0 for x in _com)
+    _cargos = _col.Counter(x["cargo"] for x in _v)
+    _linhas_gab.append({"nome": _nome, "n": len(_v), "com": len(_com),
+        "sem": _sem, "bruto": _bruto, "liq": _liq, "cargos": _cargos,
+        "url": _v[0]["url_fonte"]})
+_linhas_gab.sort(key=lambda x: -x["bruto"])
+_tot_com = sum(x["com"] for x in _linhas_gab)
+_tot_bruto = sum(x["bruto"] for x in _linhas_gab)
+_max_bruto = max(x["bruto"] for x in _linhas_gab)
+_contr_ministerio = [c for c in contracts if "Minist" in (c.get("nome_adjudicante") or "")
+                     or "Gabinete" in (c.get("nome_adjudicante") or "")]
+_rows_gab = "".join(
+    f'<tr><td><a href="{_h.escape(x["url"])}" target="_blank" rel="noopener noreferrer">'
+    f'{_h.escape(x["nome"])}</a></td><td>{x["n"]}</td><td>{x["com"]}/{x["n"]}</td>'
+    f'<td>{_eur(x["bruto"])}</td><td>{_eur(x["liq"])}</td>'
+    f'<td>{_eur(x["bruto"]*12)}</td>'
+    f'<td><div style="background:#2563eb;height:12px;width:{x["bruto"]/_max_bruto*100:.1f}%"></div></td></tr>'
+    for x in _linhas_gab)
+_det_gab = "".join(
+    f'<details><summary>{_h.escape(x["nome"])} — {_eur(x["bruto"])}/mês '
+    f'(cobertura {x["com"]}/{x["n"]})</summary><p>Cargos no recorte: '
+    + _h.escape(", ".join(f"{c} ×{n}" for c, n in x["cargos"].most_common()))
+    + '.</p><p>' + (f'Sem rendimento publicado na fonte (não estimado): '
+        + _h.escape(", ".join(f'{s["cargo"]} — {s["nome_completo"]}' for s in x["sem"])) + '.'
+        if x["sem"] else 'Todos os nomeados do recorte têm rendimento publicado.')
+    + f'</p><p class="mut">Fonte oficial: <a href="{_h.escape(x["url"])}" target="_blank" '
+      f'rel="noopener noreferrer">{_h.escape(x["url"])}</a></p></details>'
+    for x in _linhas_gab)
+_seccao_gab = (
+ '<section class="card" id="custos-gabinetes"><h2>🏛️ Custos e gastos por gabinete — '
+ 'detalhes</h2>'
+ '<p><strong>O que isto é:</strong> soma dos <strong>rendimentos brutos/líquidos '
+ 'mensais publicados oficialmente</strong> nas páginas de nomeações do XXV Governo '
+ '(portugal.gov.pt), apenas dos nomeados do recorte — <strong>12 primeiras linhas '
+ 'oficiais de cada gabinete</strong>, não o gabinete completo. Não é o custo total '
+ 'do gabinete: exclui restantes membros, encargos patronais, instalações, viaturas, '
+ 'ajudas de custo e outros gastos, para os quais não há valor oficial neste recorte. '
+ 'Quem não tem rendimento publicado na fonte entra na contagem de cobertura e '
+ '<strong>nunca é estimado</strong>.</p>'
+ f'<p>Cobertura total: {_tot_com} de {len(appts)} nomeados com rendimento publicado; '
+ f'soma bruta mensal dos publicados: <strong>{_eur(_tot_bruto)}</strong>. '
+ 'A coluna anual é só a referência aritmética 12 × soma mensal publicada — não é '
+ 'custo anual oficial (não inclui subsídios de férias/Natal nem encargos). '
+ 'Comparar gabinetes só faz sentido com a cobertura ao lado: cobertura menor '
+ 'subestima a soma.</p>'
+ '<div class="card scroll"><table><tr><th>Gabinete (fonte oficial)</th>'
+ '<th>Nomeados no recorte</th><th>Com rendimento publicado</th>'
+ '<th>Bruto mensal publicado</th><th>Líquido mensal publicado</th>'
+ '<th>12 × bruto mensal (referência)</th><th>Comparativo bruto</th></tr>'
+ + _rows_gab + '</table></div>' + _det_gab +
+ f'<p><strong>Contratos públicos ≠ gasto do gabinete.</strong> No recorte de '
+ f'{len(contracts)} contratos do Portal BASE/IMPIC há {len(_contr_ministerio)} '
+ 'contratos cuja entidade adjudicante é um ministério/gabinete destes 9 gabinetes: '
+ 'os contratos do recorte são de entidades de saúde e municípios. Contrato de um '
+ 'ministério ou de entidade tutelada, quando existir noutro recorte, é gasto da '
+ 'entidade adjudicante — não se soma ao custo de pessoal do gabinete nem se '
+ 'atribui ao gabinete sem documento oficial que o ligue.</p>'
+ '<p class="mut">Fontes: páginas oficiais de nomeações do XXV Governo '
+ '(link em cada gabinete; rendimento bruto = remuneração base + despesas de '
+ 'representação/suplemento + subsídio de refeição, conforme nota oficial da '
+ 'página) e Portal BASE/IMPIC via dados.gov.pt '
+ '(https://dados.gov.pt/pt/datasets/66d72d488ca4b7cb2de28712/). Só RGPD; '
+ 'nenhum identificador fiscal pessoal. Estes dados são públicos e apenas '
+ 'correlacionamos dados públicos oficiais; custo publicado não é sinal de '
+ 'irregularidade nem prova de desvio.</p></section>\n')
+html = html_path.read_text(encoding="utf-8")
+html = re.sub(r'<section class="card" id="custos-gabinetes">.*?</section>\n', '',
+              html, flags=re.S)
+html = html.replace('<section class="card" id="comparacao-precos">',
+                    _seccao_gab + '<section class="card" id="comparacao-precos">', 1)
+html_path.write_text(html, encoding="utf-8")
+_rel_gab = ("# Custos e gastos por gabinete (homologação)\n\nGerado por "
+ "`tools/build_panel.py` a partir de `data/real/appointments.json` (páginas "
+ "oficiais de nomeações do XXV Governo, portugal.gov.pt) e "
+ "`data/real/contracts.json` (Portal BASE/IMPIC via dados.gov.pt). "
+ "Homologação, sem publicação. Só RGPD; nenhum identificador fiscal pessoal; "
+ "dados públicos, apenas correlacionados; custo publicado não é prova de "
+ "irregularidade ou desvio.\n\n"
+ f"Cobertura: {_tot_com}/{len(appts)} nomeados com rendimento publicado; "
+ f"soma bruta mensal publicada {_eur(_tot_bruto)}. Recorte = 12 primeiras "
+ "linhas oficiais de cada gabinete, não o gabinete completo; sem rendimento "
+ "publicado nunca é estimado. Anual = 12 × mensal (referência aritmética, "
+ "não custo anual oficial).\n\n"
+ "| Gabinete | Nomeados | Cobertura | Bruto mensal | Líquido mensal | 12× bruto | Fonte |\n"
+ "|---|---:|---:|---:|---:|---:|---|\n")
+for x in _linhas_gab:
+    _rel_gab += (f"| {x['nome']} | {x['n']} | {x['com']}/{x['n']} | "
+                 f"{_eur(x['bruto'])} | {_eur(x['liq'])} | {_eur(x['bruto']*12)} | {x['url']} |\n")
+_rel_gab += (f"\nContratos do recorte com entidade adjudicante ministério/gabinete "
+ f"destes 9: {len(_contr_ministerio)} de {len(contracts)} (recorte de saúde e "
+ "municípios). Contrato de ministério/entidade tutelada é gasto da entidade "
+ "adjudicante, não do gabinete, sem documento oficial que o ligue.\n")
+(ROOT / "docs/custos-gabinetes.md").write_text(_rel_gab, encoding="utf-8")
+print(f"custos gabinetes: gabinetes={len(_linhas_gab)} cobertura={_tot_com}/{len(appts)} "
+      f"bruto_mensal={_tot_bruto:.2f} contratos_ministerio={len(_contr_ministerio)}")
+
+# --- Custos e gastos (contratos + nomeações, homologação 24/12/2026) ---
+# Só valores publicados oficialmente no recorte. Preço contratual = compromisso
+# contratual registado, não prova de pagamento. Preço total efetivo só existe
+# publicado numa minoria dos registos; zero/ausente nunca é estimado nem lido
+# como "não pago". Rendimentos de nomeados são valores de referência mensais
+# publicados oficialmente; x12 é estimativa aritmética, não despesa real paga.
+import collections as _col2
+_tot_contr = sum(c.get("preco_contratual") or 0 for c in contracts)
+_tot_base_bruto = sum(c.get("preco_base") or 0 for c in contracts)
+_n_base = sum(1 for c in contracts if (c.get("preco_base") or 0) > 0)
+_efetivos = [c for c in contracts if (c.get("preco_total_efetivo") or 0) > 0]
+_tot_efetivo = sum(c["preco_total_efetivo"] for c in _efetivos)
+_vals_contr = [c.get("preco_contratual") or 0 for c in contracts]
+_media_contr = _st.mean(_vals_contr); _mediana_contr = _st.median(_vals_contr)
+def _top(chave, rotulo):
+    _d = {}
+    for _c in contracts:
+        _k = chave(_c)
+        _d.setdefault(_k, [0, 0.0]); _d[_k][0] += 1
+        _d[_k][1] += _c.get("preco_contratual") or 0
+    _linhas = sorted(_d.items(), key=lambda kv: -kv[1][1])[:10]
+    _rows = "".join(
+        f"<tr><td>{_esc(k)}</td><td>{n}</td><td>{_eur(v)}</td>"
+        f"<td>{_pct(v / _tot_contr * 100)}</td><td>{_eur(v / n)}</td></tr>"
+        for k, (n, v) in _linhas)
+    _md = "".join(
+        f"| {k} | {n} | {_eur(v)} | {_pct(v / _tot_contr * 100)} | {_eur(v / n)} |\n"
+        for k, (n, v) in _linhas)
+    _html = (f"<h3>Maiores gastos — {rotulo} (top 10 por preço contratual)</h3>"
+             '<div class="card scroll"><table><tr><th>' + rotulo +
+             '</th><th>Contratos</th><th>Total contratual</th>'
+             '<th>% do total do recorte</th><th>Média por contrato</th></tr>'
+             + _rows + "</table></div>")
+    return _html, _md, _linhas
+_top_ent_h, _top_ent_md, _top_ent = _top(
+    lambda c: f"{c['nome_adjudicante']} (NIPC {c['nipc_adjudicante']})",
+    "Entidade adjudicante")
+_top_for_h, _top_for_md, _top_for = _top(
+    lambda c: f"{c['nome_adjudicatario']} (NIPC {c['nipc_adjudicatario']})",
+    "Fornecedor")
+_top_proc_h, _top_proc_md, _top_proc = _top(
+    lambda c: c["procedimento_original"], "Procedimento")
+_top_cpv_h, _top_cpv_md, _top_cpv = _top(
+    lambda c: f"{c['cpv']} {c['cpv_descricao']}", "CPV/categoria")
+_brutos = [a["rendimento_bruto_eur"] for a in appts
+           if a.get("rendimento_bruto_eur") is not None]
+_liquidos = [a["rendimento_liquido_eur"] for a in appts
+             if a.get("rendimento_liquido_eur") is not None]
+_soma_bruta = sum(_brutos); _soma_liq = sum(_liquidos)
+_gab_rows_cg = "".join(
+    f'<tr><td><a href="{_esc(x["url"])}" target="_blank" rel="noopener noreferrer">'
+    f'{_esc(x["nome"])}</a></td><td>{x["com"]}/{x["n"]}</td>'
+    f'<td>{_eur(x["bruto"])}</td><td>{_eur(x["liq"])}</td>'
+    f'<td>{_eur(x["bruto"] * 12)}</td><td>{_eur(x["liq"] * 12)}</td></tr>'
+    for x in _linhas_gab)
+_seccao_cg = (
+ '<section class="card" id="custos-gastos"><h2>🧾 Custos e gastos — '
+ 'contratos e nomeações do recorte</h2>'
+ '<p><strong>Leitura correta:</strong> recorte parcial de '
+ f'{len(contracts)} contratos reais e {len(appts)} nomeações, só dados públicos '
+ 'oficiais. <strong>Preço contratual é o compromisso contratual registado, '
+ 'não prova de pagamento.</strong> Gasto efetivamente pago só pode ser lido '
+ 'no campo oficial <code>preço total efetivo</code> quando publicado — e ele '
+ 'está publicado numa minoria dos registos (ver cobertura abaixo). Zero ou '
+ 'ausente nesse campo <strong>nunca é estimado</strong> nem significa '
+ '“não pago”. Sem quantidade nem valor unitário publicados, estes totais '
+ 'não permitem verificar preço por item nem comparar com o mercado: é o '
+ '<strong>risco de transparência e de auditoria</strong> já sinalizado na '
+ 'comparação de preços. Concentração de gasto é descrição do recorte e, '
+ 'quando sinalizada, <strong>sinal de revisão</strong>, nunca prova de '
+ 'irregularidade.</p>'
+ '<h3>Contratos — totais do recorte</h3>'
+ '<div class="card scroll"><table><tr><th>Indicador</th><th>Valor</th>'
+ '<th>Cobertura / nota</th></tr>'
+ f'<tr><td>Total preço contratual (comprometido registado)</td>'
+ f'<td><strong>{_eur(_tot_contr)}</strong></td><td>{len(contracts)} contratos</td></tr>'
+ f'<tr><td>Total preço base publicado (soma bruta dos registos)</td>'
+ f'<td>{_eur(_tot_base_bruto)}</td><td>{_n_base} de {len(contracts)} com base &gt; 0; '
+ 'lotes repetem a base do procedimento, por isso a soma bruta duplica bases</td></tr>'
+ f'<tr><td>Preço base colapsado comparável (lotes uma única vez)</td>'
+ f'<td>{_eur(_aj["base_total"])}</td><td>{_aj["unidades"]} unidades; ver comparação de preços</td></tr>'
+ f'<tr><td>Preço total efetivo publicado</td><td>{_eur(_tot_efetivo)}</td>'
+ f'<td>apenas {len(_efetivos)} de {len(contracts)} contratos '
+ f'({_pct(len(_efetivos) / len(contracts) * 100)} de cobertura); '
+ f'{len(contracts) - len(_efetivos)} com zero/não publicado na fonte — '
+ 'completude baixa, não permite concluir o total efetivamente pago do recorte</td></tr>'
+ f'<tr><td>Custo médio por contrato (contratual)</td><td>{_eur(_media_contr)}</td>'
+ '<td>média puxada por poucos contratos muito grandes</td></tr>'
+ f'<tr><td>Custo mediano por contrato (contratual)</td><td>{_eur(_mediana_contr)}</td>'
+ '<td>metade dos contratos fica abaixo deste valor</td></tr>'
+ f'<tr><td>Maior contrato do recorte</td><td>{_eur(max(_vals_contr))}</td>'
+ f'<td>{_pct(max(_vals_contr) / _tot_contr * 100)} do total contratual do recorte</td></tr>'
+ '</table></div>'
+ + _top_ent_h + _top_for_h + _top_proc_h + _top_cpv_h +
+ '<h3>Nomeações — custo de referência dos rendimentos publicados</h3>'
+ f'<p>Cobertura: <strong>{len(_brutos)} de {len(appts)} nomeados</strong> com '
+ f'rendimento publicado oficialmente; {len(appts) - len(_brutos)} sem rendimento '
+ 'publicado na fonte, nunca estimados. São os valores de referência mensais '
+ 'das páginas oficiais de nomeações do XXV Governo, apenas das 12 primeiras '
+ 'linhas de cada um dos 9 gabinetes — não é o custo total dos gabinetes '
+ '(exclui restantes membros, encargos patronais, instalações, viaturas e '
+ 'ajudas de custo).</p>'
+ '<div class="card scroll"><table><tr><th>Indicador</th><th>Bruto</th>'
+ '<th>Líquido</th></tr>'
+ f'<tr><td>Soma mensal dos rendimentos publicados</td><td><strong>{_eur(_soma_bruta)}</strong></td>'
+ f'<td>{_eur(_soma_liq)}</td></tr>'
+ f'<tr><td>Média por nomeado com rendimento publicado</td>'
+ f'<td>{_eur(_st.mean(_brutos))}</td><td>{_eur(_st.mean(_liquidos))}</td></tr>'
+ f'<tr><td>Mediana por nomeado com rendimento publicado</td>'
+ f'<td>{_eur(_st.median(_brutos))}</td><td>{_eur(_st.median(_liquidos))}</td></tr>'
+ f'<tr><td>Estimativa anual simples (soma mensal × 12)</td>'
+ f'<td>{_eur(_soma_bruta * 12)}</td><td>{_eur(_soma_liq * 12)}</td></tr>'
+ '</table></div>'
+ '<p>A linha anual é apenas uma <strong>estimativa aritmética (×12)</strong> '
+ 'a partir dos valores de referência publicados: não afirma despesa real '
+ 'paga, não inclui subsídios de férias/Natal nem encargos patronais e '
+ 'assume, só para a conta, os mesmos nomeados e valores durante 12 meses.</p>'
+ '<h3>Nomeações por gabinete (rendimentos publicados)</h3>'
+ '<div class="card scroll"><table><tr><th>Gabinete (fonte oficial)</th>'
+ '<th>Com rendimento</th><th>Bruto mensal</th><th>Líquido mensal</th>'
+ '<th>Estimativa anual bruto ×12</th><th>Estimativa anual líquido ×12</th></tr>'
+ + _gab_rows_cg + '</table></div>'
+ '<p class="mut">Fontes: Portal BASE/IMPIC via dados.gov.pt '
+ '(https://dados.gov.pt/pt/datasets/66d72d488ca4b7cb2de28712/) e páginas '
+ 'oficiais de nomeações do XXV Governo (link em cada gabinete). Só RGPD; '
+ 'nenhum identificador fiscal pessoal. Estes dados são públicos e apenas '
+ 'correlacionamos dados públicos oficiais. Relatório: docs/custos-gastos.md.</p>'
+ '</section>\n')
+html = html_path.read_text(encoding="utf-8")
+html = re.sub(r'<section class="card" id="custos-gastos">.*?</section>\n', '',
+              html, flags=re.S)
+_anchor = ('<section class="card" id="custos-gabinetes">'
+           if 'id="custos-gabinetes"' in html
+           else '<section class="card" id="comparacao-precos">')
+assert _anchor in html, "ancora custos-gastos nao encontrada"
+html = html.replace(_anchor, _seccao_cg + _anchor, 1)
+html_path.write_text(html, encoding="utf-8")
+def _md_top(titulo, md):
+    return (f"\n## Maiores gastos — {titulo} (top 10 por preço contratual)\n\n"
+            f"| {titulo} | Contratos | Total contratual | % do total | Média/contrato |\n"
+            "|---|---:|---:|---:|---:|\n" + md)
+_rel_cg = f"""# Custos e gastos — contratos e nomeações (homologação)
+
+Gerado por `tools/build_panel.py` a partir de `data/real/contracts.json`
+(Portal BASE/IMPIC via dados.gov.pt) e `data/real/appointments.json`
+(páginas oficiais de nomeações do XXV Governo). Homologação, sem publicação.
+Recorte parcial: {len(contracts)} contratos e {len(appts)} nomeações.
+Só RGPD; nenhum identificador fiscal pessoal; dados públicos, apenas
+correlacionados. Concentração de gasto é sinal de revisão quando sinalizada,
+nunca prova de irregularidade.
+
+## Contratos — comprometido vs efetivamente pago
+
+- Total preço contratual (compromisso registado, não prova de pagamento):
+  **{_eur(_tot_contr)}** em {len(contracts)} contratos.
+- Total preço base publicado (soma bruta): {_eur(_tot_base_bruto)}
+  ({_n_base}/{len(contracts)} com base > 0; lotes duplicam a base).
+  Base colapsada comparável: {_eur(_aj["base_total"])} ({_aj["unidades"]} unidades).
+- Preço total efetivo publicado: {_eur(_tot_efetivo)}, apenas
+  {len(_efetivos)} de {len(contracts)} contratos
+  ({_pct(len(_efetivos) / len(contracts) * 100)} de cobertura);
+  {len(contracts) - len(_efetivos)} com zero/não publicado — completude baixa,
+  não permite concluir o total efetivamente pago; zero nunca é estimado
+  nem lido como "não pago".
+- Custo médio por contrato: {_eur(_media_contr)}; mediano:
+  {_eur(_mediana_contr)}; maior contrato: {_eur(max(_vals_contr))}
+  ({_pct(max(_vals_contr) / _tot_contr * 100)} do total).
+- Sem quantidade/valor unitário publicados não há preço por item
+  comparável com o mercado: risco de transparência e de auditoria já
+  sinalizado na comparação de preços.
+"""
+_rel_cg += _md_top("Entidade adjudicante", _top_ent_md)
+_rel_cg += _md_top("Fornecedor", _top_for_md)
+_rel_cg += _md_top("Procedimento", _top_proc_md)
+_rel_cg += _md_top("CPV/categoria", _top_cpv_md)
+_rel_cg += f"""
+## Nomeações — rendimentos oficialmente publicados
+
+Cobertura {len(_brutos)}/{len(appts)} com rendimento publicado;
+{len(appts) - len(_brutos)} sem rendimento na fonte, nunca estimados.
+12 primeiras linhas de cada um dos 9 gabinetes; não é o custo total dos
+gabinetes (sem restantes membros, encargos patronais, instalações,
+viaturas ou ajudas de custo).
+
+- Soma mensal bruta publicada: **{_eur(_soma_bruta)}**; líquida:
+  {_eur(_soma_liq)}.
+- Média por nomeado publicado: bruto {_eur(_st.mean(_brutos))},
+  líquido {_eur(_st.mean(_liquidos))}; mediana: bruto
+  {_eur(_st.median(_brutos))}, líquido {_eur(_st.median(_liquidos))}.
+- Estimativa anual simples ×12 (aritmética sobre valores de referência,
+  não despesa real paga, sem subsídios nem encargos): bruto
+  {_eur(_soma_bruta * 12)}, líquido {_eur(_soma_liq * 12)}.
+
+| Gabinete | Com rendimento | Bruto mensal | Líquido mensal | Estimativa anual bruto ×12 | Estimativa anual líquido ×12 | Fonte |
+|---|---:|---:|---:|---:|---:|---|
+"""
+for x in _linhas_gab:
+    _rel_cg += (f"| {x['nome']} | {x['com']}/{x['n']} | {_eur(x['bruto'])} | "
+                f"{_eur(x['liq'])} | {_eur(x['bruto'] * 12)} | "
+                f"{_eur(x['liq'] * 12)} | {x['url']} |\n")
+_rel_cg += """
+## Limitações
+
+- Recorte parcial, não a base completa do Portal BASE nem os gabinetes
+  completos; percentagens são do recorte.
+- Preço contratual ≠ pago; preço total efetivo tem cobertura baixa.
+- Sem valor unitário não há comparação de mercado por item.
+- Licença proprietária de Geovane Oliveira; contacto/remoção RGPD pelas
+  Issues de geovanidps/lupa-pt.
+"""
+(ROOT / "docs/custos-gastos.md").write_text(_rel_cg, encoding="utf-8")
+print(f"custos gastos: total_contratual={_tot_contr:.2f} base_bruto={_tot_base_bruto:.2f} "
+      f"efetivo={_tot_efetivo:.2f} cobertura_efetivo={len(_efetivos)}/{len(contracts)} "
+      f"media={_media_contr:.2f} mediana={_mediana_contr:.2f} "
+      f"bruto_mensal={_soma_bruta:.2f} liquido_mensal={_soma_liq:.2f}")
+
+# --- Gastos supérfluos / inerentes à função (homologação 24/12/2026) ---
+# Busca por termos no objeto/CPV + classificação manual prudente, validada
+# registo a registo no dataset oficial. Nunca afirmar gasto particular,
+# desperdício ou irregularidade sem evidência oficial.
+_CLASS_SUP = {
+ # (b) representação/evento/cerimónia/promoção: rever necessidade/proporcionalidade
+ "12403995": ("b", "Catering para almoço de Reis e Rainhas: evento/cerimónia municipal; rever nº de participantes, custo por pessoa e interesse público. Sem quantidade publicada, custo unitário não verificável."),
+ "12397260": ("b", "Bacalhau para cabaz de Natal: oferta sazonal; rever destinatários, quantidades e critério de atribuição. Sem quantidade publicada."),
+ "12390014": ("b", "Animação e ateliers de Natal: programação cultural/sazonal municipal; rever necessidade, público e proporcionalidade."),
+ "12391923": ("b", "Concerto de Ano Novo e Reis: programação cultural sazonal; rever necessidade e proporcionalidade."),
+ "12396094": ("b", "Promoção da marca VISITE LEIRIA em campeonato: publicidade/promoção territorial; rever retorno e proporcionalidade."),
+ "12436622": ("b", "Estratégia de desenvolvimento e promoção turística: consultoria/promocão; rever entregáveis e proporcionalidade."),
+ "12408633": ("b", "Alojamento para reunião EPLO: representação institucional; rever participantes, noites e custo por pessoa. Sem quantidades publicadas."),
+ "12412984": ("b", "Apoio técnico a evento desportivo (meia maratona): evento municipal; rever necessidade e proporcionalidade."),
+ # (a) inerente à função pública/serviço
+ "12429003": ("a", "Produtos alimentares para refeitório escolar: alimentação inerente ao serviço de educação, não gasto particular."),
+ "12429142": ("a", "Produtos alimentares para refeitório escolar: alimentação inerente ao serviço de educação, não gasto particular."),
+ "12445205": ("a", "Carne de aves para refeitório escolar: alimentação inerente ao serviço de educação."),
+ "12451017": ("a", "Bens alimentares para cantinas escolares: alimentação inerente ao serviço de educação."),
+ "12397704": ("a", "Controlo de qualidade alimentar hospitalar: segurança alimentar inerente ao serviço de saúde."),
+ "12414079": ("a", "Combustíveis rodoviários de fornecimento contínuo municipal: objeto indica uso de serviço/frota; sem evidência de uso particular no registo."),
+ "12405408": ("a", "Transporte de sucata: serviço operacional de resíduos, não transporte particular."),
+ "12445950": ("a", "Comunicações fixas, móveis e internet hospitalares: inerente ao funcionamento do serviço; sem evidência de uso particular."),
+ "12380006": ("a", "Computador e telemóvel municipais: equipamento de função; registo não identifica utilizador nem uso particular."),
+}
+_by_id = {c["id"]: c for c in contracts}
+assert set(_CLASS_SUP) <= set(_by_id), "candidato supérfluo fora do recorte"
+_sup = {k: [(_by_id[i], nota) for i, (cat, nota) in _CLASS_SUP.items() if cat == k]
+        for k in ("a", "b")}
+_tot_sup = {k: sum(c["preco_contratual"] or 0 for c, _ in v) for k, v in _sup.items()}
+def _sup_rows(itens):
+    return "".join(
+        f'<tr><td><a href="{_esc(c["url_oficial"])}" target="_blank" rel="noopener noreferrer">{_esc(c["id"])}</a></td>'
+        f'<td>{_esc(c["nome_adjudicante"])}</td><td>{_esc(c["objeto"][:110])}</td>'
+        f'<td>{_esc(c["nome_adjudicatario"])}</td><td>{_esc(c["procedimento_original"])}</td>'
+        f'<td>{_esc(c["cpv"])} {_esc(c["cpv_descricao"])}</td><td>{c["prazo_dias"]} dias</td>'
+        f'<td>{_eur(c["preco_base"] or 0)}</td><td><strong>{_eur(c["preco_contratual"] or 0)}</strong></td>'
+        f'<td>{_eur(c["preco_total_efetivo"] or 0) if (c.get("preco_total_efetivo") or 0) > 0 else "não publicado"}</td>'
+        f'<td>{_pct((c["preco_contratual"] or 0) / _tot_contr * 100)}</td><td>{_esc(nota)}</td></tr>'
+        for c, nota in sorted(itens, key=lambda t: -(t[0]["preco_contratual"] or 0)))
+def _sup_md(itens):
+    return "".join(
+        f'| {c["id"]} | {c["nome_adjudicante"]} | {c["objeto"][:110]} | {c["nome_adjudicatario"]} '
+        f'| {c["procedimento_original"]} | {c["cpv"]} {c["cpv_descricao"]} | {c["prazo_dias"]} dias '
+        f'| {_eur(c["preco_base"] or 0)} | {_eur(c["preco_contratual"] or 0)} '
+        f'| {_eur(c["preco_total_efetivo"]) if (c.get("preco_total_efetivo") or 0) > 0 else "não publicado"} '
+        f'| {_pct((c["preco_contratual"] or 0) / _tot_contr * 100)} | {nota} | {c["url_oficial"]} |\n'
+        for c, nota in sorted(itens, key=lambda t: -(t[0]["preco_contratual"] or 0)))
+_sup_head = ('<div class="card scroll"><table><tr><th>Contrato oficial</th><th>Entidade</th>'
+ '<th>Objeto</th><th>Fornecedor</th><th>Procedimento</th><th>CPV</th><th>Prazo</th>'
+ '<th>Preço base</th><th>Contratual</th><th>Efetivo</th><th>% total</th>'
+ '<th>Classificação / o que rever</th></tr>')
+_seccao_sup = (
+ '<section class="card" id="gastos-superfluos"><h2>🔎 Gastos supérfluos ou inerentes à função/gabinete — verificação validada</h2>'
+ '<p><strong>Método:</strong> busca por termos no objeto e CPV dos '
+ f'{len(contracts)} contratos reais (alimentação, catering, Natal, concerto, '
+ 'animação, promoção/marca, publicidade, alojamento, evento, transporte, '
+ 'combustível, comunicações, equipamento) e classificação manual prudente, '
+ 'registo a registo, no dataset oficial Portal BASE/IMPIC. '
+ '<strong>Nenhum candidato foi classificado como gasto particular/pessoal, '
+ 'desperdício ou irregularidade</strong>, porque o registo oficial não traz '
+ 'evidência disso. Ausência neste recorte parcial não prova ausência na '
+ 'realidade.</p>'
+ f'<p><strong>(b) Representação/evento/cerimónia/promoção a rever</strong> '
+ f'(necessidade, proporcionalidade, participantes/destinatários e custo por '
+ f'pessoa): {len(_sup["b"])} contratos, <strong>{_eur(_tot_sup["b"])}</strong> '
+ f'({_pct(_tot_sup["b"] / _tot_contr * 100)} do total contratual do recorte). '
+ 'Rever não é acusar: programação cultural, promoção territorial e '
+ 'representação institucional podem ter interesse público; sem quantidades '
+ 'nem valor unitário publicados, a proporcionalidade não é verificável nos '
+ 'dados abertos — risco de transparência já sinalizado.</p>'
+ + _sup_head + _sup_rows(_sup["b"]) + '</table></div>'
+ f'<p><strong>(a) Inerente à função pública/serviço</strong> (alimentação '
+ f'escolar, segurança alimentar, combustível de serviço, transporte de '
+ f'sucata, comunicações e equipamento de função): {len(_sup["a"])} contratos, '
+ f'<strong>{_eur(_tot_sup["a"])}</strong> '
+ f'({_pct(_tot_sup["a"] / _tot_contr * 100)} do total). São gastos de '
+ 'alimentação/transporte/comunicação ligados ao serviço prestado, '
+ '<strong>sem evidência de uso particular</strong> no registo oficial.</p>'
+ + _sup_head + _sup_rows(_sup["a"]) + '</table></div>'
+ '<p><strong>(c) Gasto particular/pessoal:</strong> <strong>sem evidência '
+ 'neste recorte</strong>. Nenhum objeto indica alimentação, transporte, '
+ 'alojamento ou outro bem para uso privado de titular, nomeado ou '
+ 'funcionário. Isto não prova que não exista fora do recorte ou fora do '
+ 'Portal BASE.</p>'
+ '<p><strong>Nomeações/gabinetes — lacuna de transparência:</strong> nas '
+ f'{len(appts)} nomeações só há rendimento bruto/líquido quando publicado '
+ 'oficialmente; o dataset <strong>não traz</strong> ajudas de custo, '
+ 'subsídio de alimentação, transporte, viatura, telemóvel, despesas de '
+ 'representação nem outros benefícios. Por isso nenhum valor desse tipo é '
+ 'apresentado ou estimado. Sem esses dados publicados de forma estruturada, '
+ 'o custo completo de um gabinete não é verificável nos dados abertos.</p>'
+ '<p class="mut">Fontes: registo oficial de cada contrato (link na tabela), '
+ 'Portal BASE/IMPIC via dados.gov.pt e páginas oficiais de nomeações. Só '
+ 'RGPD; nenhum identificador fiscal pessoal. Estes dados são públicos e '
+ 'apenas correlacionamos dados públicos oficiais. Relatório: '
+ 'docs/gastos-superfluos.md.</p></section>\n')
+html = html_path.read_text(encoding="utf-8")
+html = re.sub(r'<section class="card" id="gastos-superfluos">.*?</section>\n', '', html, flags=re.S)
+_anchor_sup = '<section class="card" id="comparacao-precos">'
+assert _anchor_sup in html
+html = html.replace(_anchor_sup, _seccao_sup + _anchor_sup, 1)
+html_path.write_text(html, encoding="utf-8")
+_rel_sup = f"""# Gastos supérfluos ou inerentes à função/gabinete — verificação validada (homologação)
+
+Gerado por `tools/build_panel.py` a partir dos {len(contracts)} contratos reais
+e {len(appts)} nomeações do recorte oficial. Homologação, sem publicação.
+Método: busca por termos no objeto/CPV (alimentação, catering, Natal,
+concerto, animação, promoção/marca, publicidade, alojamento, evento,
+transporte, combustível, comunicações, equipamento) e classificação manual
+prudente, registo a registo, no dataset oficial Portal BASE/IMPIC. Nenhum
+candidato é classificado como gasto particular/pessoal, desperdício ou
+irregularidade sem evidência oficial. Ausência no recorte parcial não prova
+ausência na realidade. Só RGPD; nenhum identificador fiscal pessoal; dados
+públicos apenas correlacionados.
+
+## (b) Representação/evento/cerimónia/promoção — rever necessidade/proporcionalidade
+
+{len(_sup["b"])} contratos, {_eur(_tot_sup["b"])}
+({_pct(_tot_sup["b"] / _tot_contr * 100)} do total contratual de {_eur(_tot_contr)}).
+Rever não é acusar; sem quantidades/valor unitário, proporcionalidade e
+custo por pessoa não são verificáveis nos dados abertos.
+
+| Contrato | Entidade | Objeto | Fornecedor | Procedimento | CPV | Prazo | Preço base | Contratual | Efetivo | % total | Classificação / o que rever | Fonte oficial |
+|---|---|---|---|---|---|---:|---:|---:|---:|---:|---|---|
+"""
+_rel_sup += _sup_md(_sup["b"])
+_rel_sup += f"""
+## (a) Inerente à função pública/serviço
+
+{len(_sup["a"])} contratos, {_eur(_tot_sup["a"])}
+({_pct(_tot_sup["a"] / _tot_contr * 100)} do total). Alimentação escolar,
+segurança alimentar, combustível de serviço, transporte de sucata,
+comunicações e equipamento de função, sem evidência de uso particular.
+
+| Contrato | Entidade | Objeto | Fornecedor | Procedimento | CPV | Prazo | Preço base | Contratual | Efetivo | % total | Classificação | Fonte oficial |
+|---|---|---|---|---|---|---:|---:|---:|---:|---:|---|---|
+"""
+_rel_sup += _sup_md(_sup["a"])
+_rel_sup += """
+## (c) Gasto particular/pessoal
+
+Sem evidência neste recorte: nenhum objeto indica bem/serviço para uso
+privado de titular, nomeado ou funcionário. Não prova ausência fora do
+recorte ou fora do Portal BASE.
+
+## Nomeações/gabinetes — lacuna
+
+Só rendimento bruto/líquido quando publicado oficialmente. O dataset não
+traz ajudas de custo, subsídio de alimentação, transporte, viatura,
+telemóvel, despesas de representação nem outros benefícios; nada é estimado.
+Sem esses dados estruturados, o custo completo de um gabinete não é
+verificável nos dados abertos — risco de transparência, sinal de revisão.
+
+## Limitações
+
+- Recorte parcial (120 contratos, 108 nomeações), não a base completa.
+- Objeto/CPV genéricos e ausência de quantidades/valor unitário limitam a
+  classificação; destinatários/participantes não publicados.
+- Preço contratual ≠ pago; preço total efetivo com cobertura baixa.
+- Licença proprietária de Geovane Oliveira; contacto/remoção RGPD pelas
+  Issues de geovanidps/lupa-pt.
+"""
+(ROOT / "docs/gastos-superfluos.md").write_text(_rel_sup, encoding="utf-8")
+print(f"gastos superfluos: b={len(_sup['b'])} total_b={_tot_sup['b']:.2f} "
+      f"a={len(_sup['a'])} total_a={_tot_sup['a']:.2f}")
+
+# --- Auditoria conformidade RGPD/leis PT 24/12/2026: aviso de privacidade completo ---
+_privacidade = '''<h2 id="privacidade-rgpd">🔐 Privacidade e proteção de dados — RGPD (Portugal/UE)</h2>
+<div class="card"><ul>
+<li><strong>Responsável pelo tratamento:</strong> Geovane Oliveira, autor e titular do lupa-pt. Contacto para questões de proteção de dados e exercício de direitos: <a href="https://github.com/geovanidps/lupa-pt/issues" target="_blank" rel="noopener noreferrer">Issues do repositório geovanidps/lupa-pt no GitHub</a>. Atenção: as Issues são públicas — não inclua documentos de identificação, morada, contactos privados nem dados sensíveis no pedido; indique apenas o registo em causa e o direito que pretende exercer. Resposta no prazo de um mês, prorrogável nos termos do art. 12.º do RGPD.</li>
+<li><strong>Finalidade:</strong> auditoria assistida, transparência e escrutínio público de contratos públicos e nomeações de gabinetes em Portugal, com revisão humana. Cada alerta é um sinal de revisão estatístico, nunca uma decisão automatizada sobre qualquer pessoa (art. 22.º do RGPD não é acionado) nem prova de irregularidade.</li>
+<li><strong>Fundamento de licitude:</strong> interesses legítimos de transparência e liberdade de expressão e informação (art. 6.º, n.º 1, alínea f), e art. 85.º do RGPD; art. 24.º da Lei n.º 58/2019), ponderados face aos direitos dos titulares: só são republicados dados que a própria Administração já publicou oficialmente para fins de transparência, limitados ao exercício de funções públicas. Não é invocado consentimento nem função de autoridade pública.</li>
+<li><strong>Categorias de dados e fontes (art. 14.º):</strong> pessoas coletivas — nome, NIPC, contratos e valores (Portal BASE/IMPIC via dados.gov.pt, licença other-pd/domínio público indicada no dataset); pessoas singulares nomeadas — apenas nome, cargo, gabinete/órgão, data de efeitos, referência do diploma e rendimento bruto/líquido quando publicado oficialmente para o cargo (páginas oficiais de nomeações do XXV Governo em portugal.gov.pt e Diário da República). Nenhum identificador fiscal pessoal, contacto, morada, documento, dado de saúde ou categoria especial do art. 9.º é recolhido ou exibido. Fornecedores são apenas pessoas coletivas (NIPC iniciado por 5, verificado no recorte).</li>
+<li><strong>Minimização, exatidão e anti-homonímia:</strong> só os campos acima; cada registo liga à fonte oficial e à data de extração; nomes iguais nunca são fundidos sem coincidência de cargo, órgão, data ou diploma; correlações só com evidência oficial verificada. Erros devem ser corrigidos também na fonte oficial; aqui, são corrigidos ou removidos após verificação.</li>
+<li><strong>Conservação:</strong> enquanto o registo mantiver relevância para transparência de atos e contratos públicos, com revisão periódica (atualização mensal prevista) e remoção ou anonimização do que deixar de ser necessário ou for afastado por pedido fundamentado. Manter-se-á, nesse caso, apenas referência genérica ao diploma/fonte oficial, sem o dado pessoal removido.</li>
+<li><strong>Destinatários e alojamento:</strong> o painel é uma página estática, sem contas, sem formulários, sem cookies próprios, sem rastreio, sem analytics e sem armazenamento no navegador (sem localStorage). Ao ser publicado, é alojado no GitHub Pages (GitHub, Inc.), que pode registar dados técnicos de acesso, como endereço IP, nos seus próprios termos e política de privacidade; os links externos levam aos sites oficiais indicados. Exportações JSON/CSV só acontecem por ação do utilizador, no seu equipamento.</li>
+<li><strong>Direitos dos titulares (arts. 15.º a 21.º):</strong> acesso, retificação, apagamento, limitação, portabilidade quando aplicável e oposição ao tratamento fundado em interesses legítimos, exercíveis pelo canal acima, sem prejuízo dos limites legais de conciliação com a liberdade de expressão e informação. Tem ainda o direito de apresentar reclamação à autoridade de controlo, a <a href="https://www.cnpd.pt/" target="_blank" rel="noopener noreferrer">Comissão Nacional de Proteção de Dados (CNPD)</a>, e de recorrer aos tribunais.</li>
+<li><strong>Licenças e atribuição:</strong> os dados públicos oficiais mantêm as condições das respetivas fontes (dataset Portal BASE/IMPIC com licença other-pd indicada no dados.gov.pt; reutilização de documentos administrativos nos termos da Lei n.º 26/2016, sem alterar o sentido da informação e citando fontes e data de atualização). A licença proprietária do lupa-pt aplica-se apenas ao código, textos e materiais originais do projeto, nunca aos dados oficiais republicados.</li>
+</ul></div>
+'''
+html = html_path.read_text(encoding="utf-8")
+html = re.sub(r'<h2[^>]*>🔐 Privacidade.*?</ul></div>\n', _privacidade, html, count=1, flags=re.S)
+html = html.replace('Fontes oficiais em cada registo e na secção de fontes. Homologação, sem publicação.</footer>',
+ 'Responsável: Geovane Oliveira · <a href="#privacidade-rgpd">Privacidade e direitos (RGPD)</a> · '
+ 'Fontes oficiais em cada registo e na secção de fontes. Homologação, sem publicação.</footer>')
+html_path.write_text(html, encoding="utf-8")
+print("privacidade rgpd: aviso completo aplicado")
