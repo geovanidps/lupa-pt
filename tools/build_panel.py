@@ -68,7 +68,7 @@ const t=el("table");rows.forEach(([k,v])=>{const tr=el("tr");tr.append(el("th",k
 const p=el("p");const a=el("a","Documento oficial no Portal BASE: "+c.url_oficial);a.href=c.url_oficial;a.target="_blank";a.rel="noopener noreferrer";p.append(a);box.append(p);
 box.append(el("h3","Sinais de revisão identificados neste contrato"));
 const rel=alerts.filter(x=>(x.evidencias||[]).includes(c.id));
-if(!rel.length)box.append(el("p","Nenhum sinal de revisão disparado para este contrato no recorte analisado. Isto não certifica regularidade; apenas nenhuma regra do MVP disparou.","mut"));
+if(!rel.length)box.append(el("p","Nenhum sinal de revisão disparado para este contrato no recorte analisado. Isto não certifica regularidade; apenas nenhuma regra interna do sistema disparou.","mut"));
 rel.forEach(x=>{const d=el("details");d.open=true;d.append(el("summary",x.regra+" · score "+x.score.toFixed(2)+" · "+x.titulo));
 const ul=el("ul");(x.fatores||[]).forEach(f=>ul.append(el("li",f)));d.append(ul);
 d.append(el("p","Evidências (IDs oficiais): "+(x.evidencias||[]).join(", "),"mut"));
